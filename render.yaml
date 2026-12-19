@@ -1,0 +1,21 @@
+# Konfiguracja wdrożenia na Render (https://render.com)
+# W panelu Render: New + -> Blueprint -> wskaż repozytorium z tym plikiem.
+services:
+  - type: web
+    name: gra-mmo
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Po przejściu na płatny plan odkomentuj dysk poniżej i ustaw DATA_DIR=/data,
+      # żeby konta graczy przetrwały restarty i aktualizacje.
+      # - key: DATA_DIR
+      #   value: /data
+    # disk:
+    #   name: dane-gry
+    #   mountPath: /data
+    #   sizeGB: 1
