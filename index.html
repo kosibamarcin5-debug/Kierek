@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kolonia — silnik gry w stylu Gothic</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; background: #14100c; color: #e8dcc0;
+         display: flex; flex-direction: column; align-items: center; padding: 8px; }
+  h1 { margin: 6px 0 2px; font-size: 26px; letter-spacing: 3px; color: #d4af37;
+       text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 0 22px rgba(212,175,55,0.35); }
+  p { margin: 2px 0 8px; font-size: 14px; opacity: 0.85; text-align: center; max-width: 960px; }
+  #gameWrap { position: relative; width: min(960px, 100%); }
+  canvas#game { width: 100%; height: auto; display: block; border: 3px solid #5a4632; border-radius: 8px;
+                background: #2a3d22; touch-action: none; box-shadow: 0 8px 40px rgba(0,0,0,0.8); }
+  #joystick { position: absolute; width: 110px; height: 110px; border-radius: 50%;
+              border: 2px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.25);
+              display: none; pointer-events: none; transform: translate(-50%,-50%); }
+  #joyKnob { position: absolute; width: 48px; height: 48px; border-radius: 50%;
+             background: rgba(255,240,200,0.55); left: 50%; top: 50%; transform: translate(-50%,-50%); }
+  #touchButtons { position: absolute; right: 10px; bottom: 12px; display: none; gap: 10px; align-items: flex-end; }
+  #touchButtons button { width: 58px; height: 58px; border-radius: 50%; font-size: 24px;
+    background: rgba(40,28,16,0.8); color: #fff; border: 2px solid rgba(212,175,55,0.7); }
+  #touchButtons #touchAttack { width: 74px; height: 74px; font-size: 32px; }
+  @media (pointer: coarse) { #touchButtons { display: flex; } }
+  #actionBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; width: min(960px,100%); }
+  button { background: linear-gradient(180deg,#5a4632,#3d2d1c); color: #f0e2c0; border: 1px solid #8a6d3b;
+           border-radius: 6px; padding: 10px 14px; font-family: inherit; font-size: 15px; cursor: pointer; min-height: 44px; }
+  button:active { filter: brightness(1.3); }
+  .panel { width: min(960px,100%); background: linear-gradient(180deg,#241a10,#1a120a);
+           border: 2px solid #5a4632; border-radius: 8px; padding: 10px 14px; margin: 6px 0; }
+  #questPanel { border-color: #d4af37; }
+  #shopPanel .shopGrid { display: grid; grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: 8px; margin-top: 8px; }
+  #shopPanel button { text-align: left; }
+  #shopPanel button:disabled { opacity: 0.45; }
+  #chatBox { height: 150px; overflow-y: auto; font-size: 14px; line-height: 1.45; }
+  #chatRow { display: flex; gap: 8px; margin-top: 8px; }
+  #chatInput { flex: 1; padding: 10px; font-size: 16px; border-radius: 6px; border: 1px solid #8a6d3b;
+               background: #14100c; color: #e8dcc0; font-family: inherit; }
+  /* Ekran logowania */
+  #loginBox { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 30%, #3d2d1c 0%, #0d0906 70%);
+              display: flex; align-items: center; justify-content: center; z-index: 10; padding: 14px; overflow-y: auto; }
+  #loginCard { width: min(440px, 94vw); background: linear-gradient(180deg,#2b1f12,#1a120a);
+               border: 3px solid #8a6d3b; border-radius: 12px; padding: 22px;
+               display: flex; flex-direction: column; gap: 12px; text-align: center;
+               box-shadow: 0 20px 60px rgba(0,0,0,0.9); }
+  #loginCard h2 { margin: 0; font-size: 30px; letter-spacing: 4px; color: #d4af37;
+                  text-shadow: 0 0 18px rgba(212,175,55,0.5); }
+  #loginCard .sub { font-style: italic; opacity: 0.85; font-size: 14px; }
+  #loginCard input { padding: 12px; font-size: 16px; border-radius: 6px; border: 1px solid #8a6d3b;
+                     background: #14100c; color: #e8dcc0; font-family: inherit; text-align: center; }
+  #loginCard .row { display: flex; gap: 10px; }
+  #loginCard .row button { flex: 1; font-size: 16px; }
+  #loginError { color: #ff8fa3; min-height: 20px; font-size: 14px; }
+  @media (max-width: 700px) {
+    h1 { font-size: 20px; }
+    .panel, #actionBar { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="loginBox">
+  <div id="loginCard">
+    <h2>⚔ KOLONIA ⚔</h2>
+    <div class="sub">Zrzucono Cię za magiczną barierę. Trzy obozy, bryłki rudy i potwory,
+      które nie znają litości. Przetrwaj.</div>
+    <input id="username" placeholder="Imię bezimiennego" maxlength="16" autocomplete="username">
+    <input id="password" type="password" placeholder="Hasło (min. 6 znaków)" autocomplete="current-password">
+    <div id="loginError"></div>
+    <div class="row">
+      <button id="loginBtn">Wejdź do kolonii</button>
+      <button id="registerBtn">Nowy więzień</button>
+    </div>
+    <small style="opacity:0.7">Postać zapisuje się automatycznie.</small>
+  </div>
+</div>
+
+<h1>⚔ KOLONIA ⚔</h1>
+<p>Poruszaj się <b>WASD</b>/strzałkami albo joystickiem na telefonie. Atak: <b>spacja</b>.
+Rozmowa z NPC: <b>E</b> (podejdź blisko). Jedzenie mięsa: <b>Q</b>, mikstura: <b>F</b>.
+Waluta kolonii to <b>bryłki rudy</b> ⛏</p>
+<div id="gameWrap">
+  <canvas id="game" width="960" height="600"></canvas>
+  <div id="joystick"><div id="joyKnob"></div></div>
+  <div id="touchButtons">
+    <button id="touchTalk" title="Rozmowa">💬</button>
+    <button id="touchEat" title="Mięso">🍖</button>
+    <button id="touchAttack" title="Atak">⚔</button>
+  </div>
+</div>
+<div id="actionBar">
+  <button id="attackBtn">⚔ Atak (spacja)</button>
+  <button id="talkBtn">💬 Rozmowa (E)</button>
+  <button id="eatBtn">🍖 Zjedz mięso (Q)</button>
+  <button id="potionBtn">🧪 Mikstura (F)</button>
+</div>
+<div class="panel" id="questPanel"><b>📜 Zadanie</b><div id="questText">Zaloguj się, aby zobaczyć zadanie.</div></div>
+<div class="panel" id="shopPanel"><b>🛒 Handel u Fiska</b> <span id="shopHint" style="opacity:0.8"></span>
+  <div class="shopGrid" id="shopGrid"></div></div>
+<div class="panel">
+  <b>💬 Rozmowy w kolonii</b>
+  <div id="chatBox"></div>
+  <div id="chatRow">
+    <input id="chatInput" placeholder="Napisz coś do innych więźniów…" maxlength="200">
+    <button id="chatSend">Wyślij</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const socket = new WebSocket(
+  (location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+
+let myId = null;
+let world = { width: 3600, height: 2700 };
+let obstacles = [], camps = {}, npcs = [], shop = [];
+let players = [], monsters = [], lootItems = [];
+let me = null, quest = null, online = 0, dayPhase = 0.25;
+let hits = [], swings = [];
+const prevPos = new Map();
+const camera = { x: 0, y: 0 };
+const keys = {};
+let joyVec = { dx: 0, dy: 0 };
+
+function hash2(x, y) {
+  let h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, v));
+  return `rgb(${c((n >> 16) + amt)},${c(((n >> 8) & 255) + amt)},${c((n & 255) + amt)})`;
+}
+function addChat(html) {
+  const box = document.getElementById("chatBox");
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  box.appendChild(div);
+  while (box.children.length > 80) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ===== Logowanie =====
+function auth(mode) {
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value;
+  socket.send(JSON.stringify({ type: "auth", mode, username, password }));
+}
+document.getElementById("loginBtn").addEventListener("click", () => auth("login"));
+document.getElementById("registerBtn").addEventListener("click", () => auth("register"));
+document.getElementById("password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") auth("login");
+});
+
+// ===== Komunikaty z serwera =====
+socket.addEventListener("message", (event) => {
+  const msg = JSON.parse(event.data);
+  if (msg.type === "welcome") {
+    myId = msg.id; world = msg.world; obstacles = msg.obstacles || [];
+    camps = msg.camps || {}; npcs = msg.npcs || []; shop = msg.shop || [];
+    document.getElementById("loginBox").style.display = "none";
+    buildShop();
+  }
+  if (msg.type === "authError") document.getElementById("loginError").textContent = msg.text;
+  if (msg.type === "event") addChat(`<i style="color:#ffd98a">${esc(msg.text)}</i>`);
+  if (msg.type === "chat") addChat(`<b>${esc(msg.from)}:</b> ${esc(msg.text)}`);
+  if (msg.type === "hit") hits.push({ ...msg, bornAt: performance.now() });
+  if (msg.type === "swing") swings.push({ ...msg, bornAt: performance.now() });
+  if (msg.type === "state") {
+    players = msg.players; monsters = msg.monsters; lootItems = msg.loot;
+    me = msg.me; quest = msg.quest; online = msg.online; dayPhase = msg.dayPhase;
+    renderQuest(); renderShop();
+  }
+});
+
+// ===== Zadanie i sklep =====
+function renderQuest() {
+  const el = document.getElementById("questText");
+  if (!quest) return;
+  if (quest.done) { el.textContent = "Ukończyłeś wszystkie zadania. Kolonia jest Twoja! 👑"; return; }
+  el.innerHTML = `<b>${esc(quest.name)}</b> (od: ${esc(quest.giver || "")})<br>${esc(quest.text)}` +
+    (quest.target ? `<br>Postęp: <b>${quest.progress}/${quest.target}</b>` : "") +
+    `<br>Nagroda: ${quest.rewardOre} ⛏ rudy, ${quest.rewardXp} XP` +
+    (quest.ready ? `<br><b style="color:#2ecc71">✔ Gotowe — wróć do ${esc(quest.giver || "")} po nagrodę (E)!</b>` : "");
+}
+function buildShop() {
+  const grid = document.getElementById("shopGrid");
+  grid.innerHTML = "";
+  for (const item of shop) {
+    const btn = document.createElement("button");
+    btn.dataset.id = item.id;
+    btn.innerHTML = `<b>${item.name}</b> — ${item.price} ⛏<br><small>${item.desc}</small>`;
+    btn.addEventListener("click", () => socket.send(JSON.stringify({ type: "buy", itemId: item.id })));
+    grid.appendChild(btn);
+  }
+}
+function renderShop() {
+  if (!me) return;
+  const myPlayer = players.find((p) => p.id === myId);
+  const fisk = npcs.find((n) => n.id === "fisk");
+  const near = myPlayer && fisk && Math.hypot(myPlayer.x - fisk.x, myPlayer.y - fisk.y) <= 190;
+  document.getElementById("shopHint").textContent = near
+    ? `(masz ${me.ore} ⛏ rudy)` : "— podejdź do Fiska w Starym Obozie, aby handlować";
+  for (const btn of document.querySelectorAll("#shopGrid button")) {
+    const item = shop.find((i) => i.id === btn.dataset.id);
+    btn.disabled = !near || me.ore < item.price;
+  }
+}
+
+// ===== Sterowanie =====
+function sendInput() {
+  if (myId === null || socket.readyState !== WebSocket.OPEN) return;
+  let dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if (joyVec.dx || joyVec.dy) { dx = joyVec.dx; dy = joyVec.dy; }
+  socket.send(JSON.stringify({ type: "input", dx, dy }));
+}
+function nearestNpc() {
+  const myPlayer = players.find((p) => p.id === myId);
+  if (!myPlayer) return null;
+  return npcs.map((n) => ({ n, d: Math.hypot(myPlayer.x - n.x, myPlayer.y - n.y) }))
+    .sort((a, b) => a.d - b.d)[0]?.n;
+}
+function doAttack() { if (myId !== null) socket.send(JSON.stringify({ type: "attack" })); }
+function doTalk() {
+  const npc = nearestNpc();
+  if (npc) socket.send(JSON.stringify({ type: "talk", npcId: npc.id }));
+}
+function doEat() { socket.send(JSON.stringify({ type: "eat" })); }
+function doPotion() { socket.send(JSON.stringify({ type: "potion" })); }
+document.getElementById("attackBtn").addEventListener("click", doAttack);
+document.getElementById("talkBtn").addEventListener("click", doTalk);
+document.getElementById("eatBtn").addEventListener("click", doEat);
+document.getElementById("potionBtn").addEventListener("click", doPotion);
+document.getElementById("touchAttack").addEventListener("touchstart", (e) => { e.preventDefault(); doAttack(); }, { passive: false });
+document.getElementById("touchTalk").addEventListener("touchstart", (e) => { e.preventDefault(); doTalk(); }, { passive: false });
+document.getElementById("touchEat").addEventListener("touchstart", (e) => { e.preventDefault(); doEat(); }, { passive: false });
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement.id === "chatInput" || document.activeElement.id === "username" ||
+      document.activeElement.id === "password") return;
+  keys[e.code] = true;
+  if (e.code === "Space" && !e.repeat) { e.preventDefault(); doAttack(); }
+  if (e.code === "KeyE" && !e.repeat) doTalk();
+  if (e.code === "KeyQ" && !e.repeat) doEat();
+  if (e.code === "KeyF" && !e.repeat) doPotion();
+  sendInput();
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; sendInput(); });
+setInterval(sendInput, 200);
+
+// Joystick dotykowy: przytrzymaj palec na ekranie gry i przeciągaj
+const joystick = document.getElementById("joystick");
+const joyKnob = document.getElementById("joyKnob");
+let joyId = null, joyOrigin = null;
+canvas.addEventListener("touchstart", (e) => {
+  const t = e.changedTouches[0];
+  const rect = canvas.getBoundingClientRect();
+  joyId = t.identifier;
+  joyOrigin = { x: t.clientX, y: t.clientY };
+  joystick.style.display = "block";
+  joystick.style.left = (t.clientX - rect.left) + "px";
+  joystick.style.top = (t.clientY - rect.top) + "px";
+  joyKnob.style.transform = "translate(-50%,-50%)";
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener("touchmove", (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier !== joyId) continue;
+    let dx = t.clientX - joyOrigin.x, dy = t.clientY - joyOrigin.y;
+    const len = Math.hypot(dx, dy);
+    const max = 46;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joyVec = len < 9 ? { dx: 0, dy: 0 } : { dx: dx / max, dy: dy / max };
+    sendInput();
+  }
+  e.preventDefault();
+}, { passive: false });
+const endJoy = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier !== joyId) continue;
+    joyId = null; joyVec = { dx: 0, dy: 0 };
+    joystick.style.display = "none";
+    sendInput();
+  }
+};
+canvas.addEventListener("touchend", endJoy);
+canvas.addEventListener("touchcancel", endJoy);
+
+// Czat
+function sendChat() {
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  socket.send(JSON.stringify({ type: "chat", text }));
+  input.value = "";
+}
+document.getElementById("chatSend").addEventListener("click", sendChat);
+document.getElementById("chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") sendChat();
+});
+
+// ===== Rysowanie =====
+function nameplate(text, x, y, color = "#fff") {
+  ctx.font = "bold 13px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = "rgba(0,0,0,0.85)";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+function hpBar(x, y, w, hp, maxHp) {
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
+  const ratio = Math.max(0, hp / maxHp);
+  ctx.fillStyle = ratio > 0.5 ? "#c0392b" : ratio > 0.25 ? "#e67e22" : "#ff2222";
+  ctx.fillRect(x - w / 2, y, w * ratio, 5);
+}
+// Postać więźnia: tunika w kolorze obozu, miecz, animacja chodzenia
+function drawPrisoner(x, y, color, dir, walkPhase, scale = 1, isNpc = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  const bob = Math.abs(Math.sin(walkPhase)) * -2;
+  ctx.translate(0, bob);
+  ctx.scale(dir * scale, scale);
+  const step = Math.sin(walkPhase) * 5;
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath(); ctx.ellipse(0, 19 - bob, 15, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  for (const [lx, st] of [[-8, Math.max(0, step)], [2, Math.max(0, -step)]]) {
+    ctx.fillStyle = "#4a3a28"; ctx.fillRect(lx, 5 + st, 6, 9);
+    ctx.fillStyle = "#2e2013";
+    ctx.beginPath(); ctx.roundRect(lx - 1, 13 + st, 9, 5, 2); ctx.fill();
+  }
+  const grad = ctx.createLinearGradient(-11, 0, 11, 0);
+  grad.addColorStop(0, shade(color, -60));
+  grad.addColorStop(0.5, shade(color, 35));
+  grad.addColorStop(1, shade(color, -60));
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.roundRect(-11, -11, 22, 19, 5); ctx.fill();
+  ctx.strokeStyle = "rgba(10,6,3,0.8)"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = "#5a3d1e"; ctx.fillRect(-11, 3, 22, 4.5); // pas
+  ctx.fillStyle = "#b8b8b8"; ctx.fillRect(-3, 3, 6, 4.5);
+  for (const [ax, st] of [[-15, step * 0.55], [10, -step * 0.55]]) {
+    ctx.fillStyle = shade(color, -45);
+    ctx.beginPath(); ctx.roundRect(ax, -8 + st, 5.5, 12, 2.5); ctx.fill();
+    ctx.strokeStyle = "rgba(10,6,3,0.7)"; ctx.lineWidth = 1.1; ctx.stroke();
+  }
+  // miecz w prawej ręce
+  ctx.fillStyle = "#dfe6ec";
+  ctx.beginPath(); ctx.moveTo(13, 3); ctx.lineTo(17, -19); ctx.lineTo(21, 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#8b98a3"; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.fillStyle = "#8a6d3b"; ctx.fillRect(11.5, 3, 11, 3);
+  ctx.fillStyle = "#5a3d1e"; ctx.fillRect(15.6, 6, 2.8, 5);
+  // głowa
+  const skin = ctx.createRadialGradient(-3, -22, 2, 0, -18, 10);
+  skin.addColorStop(0, "#f0c08c"); skin.addColorStop(1, "#c98d54");
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.arc(0, -18, 8.4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(10,6,3,0.75)"; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.fillStyle = isNpc ? "#3a2a18" : "#26221f"; // włosy
+  ctx.beginPath(); ctx.arc(0, -20.5, 8.2, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+  ctx.fillRect(-8.2, -21, 3, 9); ctx.fillRect(5.2, -21, 3, 9);
+  ctx.fillStyle = "#1a1a1a";
+  ctx.beginPath(); ctx.arc(-3.4, -17.5, 1.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(3.4, -17.5, 1.4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(90,50,25,0.9)"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(0, -13.4, 2.4, 0.3, Math.PI - 0.3); ctx.stroke();
+  ctx.restore();
+}
+function drawMonster(m) {
+  const r = m.radius || 18;
+  const name = m.name.toLowerCase();
+  const bob = Math.sin(performance.now() / 240 + m.id * 1.7) * 2;
+  ctx.save(); ctx.translate(m.x, m.y + bob * 0.35);
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath(); ctx.ellipse(0, r * 0.85, r * 0.85, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  const eyes = (ex, ey, er, color = "#ff5252") => {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(-ex, ey, er, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+  };
+  if (name.includes("kretoszczur") || name.includes("wilk") || name.includes("zębacz") || name.includes("cieniostwór")) {
+    const fur = name.includes("kretoszczur") ? "#8a6d4f" : name.includes("wilk") ? "#5d6d7e"
+      : name.includes("zębacz") ? "#7a4a2e" : "#2c2137";
+    ctx.fillStyle = fur;
+    ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 0.95, r * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.85, -r * 0.25, r * 0.48, 0, Math.PI * 2); ctx.fill();
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.65 + side * r * 0.22, -r * 0.62);
+      ctx.lineTo(r * 0.72 + side * r * 0.3, -r * 1.02);
+      ctx.lineTo(r * 0.95 + side * r * 0.22, -r * 0.6);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = shade(fur, -35);
+    ctx.beginPath(); ctx.ellipse(r * 1.22, -r * 0.1, r * 0.3, r * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.moveTo(r * 1.15, r * 0.05); ctx.lineTo(r * 1.28, r * 0.36);
+    ctx.lineTo(r * 1.4, r * 0.02); ctx.closePath(); ctx.fill();
+    if (name.includes("zębacz") || name.includes("cieniostwór")) {
+      ctx.beginPath(); ctx.moveTo(r * 1.0, r * 0.08); ctx.lineTo(r * 1.1, r * 0.4);
+      ctx.lineTo(r * 1.2, r * 0.05); ctx.closePath(); ctx.fill();
+    }
+    for (const lx of [-r * 0.6, -r * 0.25, r * 0.35, r * 0.65]) {
+      ctx.fillStyle = fur; ctx.fillRect(lx, r * 0.55, r * 0.22, r * 0.5);
+    }
+    ctx.strokeStyle = fur; ctx.lineWidth = r * 0.18; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-r * 0.9, -r * 0.1);
+    ctx.quadraticCurveTo(-r * 1.4, -r * 0.45, -r * 1.25, r * 0.3); ctx.stroke();
+    ctx.fillStyle = "#ff2222";
+    ctx.beginPath(); ctx.arc(r * 0.95, -r * 0.38, r * 0.12, 0, Math.PI * 2); ctx.fill();
+  } else if (name.includes("ścierwojad")) {
+    const flap = Math.sin(performance.now() / 150 + m.id) * 0.35;
+    ctx.fillStyle = "#6e5a3e";
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1); ctx.rotate(-flap * 0.5);
+      ctx.beginPath(); ctx.moveTo(r * 0.3, -r * 0.2);
+      ctx.lineTo(r * 1.6, -r * 0.95); ctx.lineTo(r * 1.45, r * 0.15);
+      ctx.lineTo(r * 0.45, r * 0.4); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    ctx.fillStyle = "#8a7350";
+    ctx.beginPath(); ctx.ellipse(0, r * 0.1, r * 0.62, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d8c9a3";
+    ctx.beginPath(); ctx.arc(0, -r * 0.78, r * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e67e22"; // dziób
+    ctx.beginPath(); ctx.moveTo(-r * 0.16, -r * 0.72); ctx.lineTo(r * 0.16, -r * 0.72);
+    ctx.lineTo(0, -r * 0.32); ctx.closePath(); ctx.fill();
+    eyes(r * 0.17, -r * 0.85, r * 0.1, "#1a1a1a");
+    ctx.strokeStyle = "#e67e22"; ctx.lineWidth = 2.6;
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(side * r * 0.3, r * 0.85);
+      ctx.lineTo(side * r * 0.42, r * 1.15); ctx.stroke();
+    }
+  } else { // ork
+    const skin = m.isBoss ? "#3d5c2e" : "#4a6b35";
+    ctx.fillStyle = "#3a2a1a"; // zbroja ze skór
+    ctx.beginPath(); ctx.roundRect(-r * 0.62, -r * 0.35, r * 1.24, r * 1.1, 6); ctx.fill();
+    ctx.strokeStyle = "#1c1208"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#8b98a3";
+    ctx.fillRect(-r * 0.62, -r * 0.05, r * 1.24, r * 0.16);
+    for (const side of [-1, 1]) { // muskularne ręce
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.roundRect(side * r * 0.62 - (side < 0 ? r * 0.34 : 0), -r * 0.3, r * 0.34, r * 0.95, 6); ctx.fill();
+    }
+    // topór
+    ctx.strokeStyle = "#5a3d1e"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(r * 0.85, r * 0.6); ctx.lineTo(r * 1.05, -r * 0.75); ctx.stroke();
+    ctx.fillStyle = "#aeb9c2";
+    ctx.beginPath(); ctx.moveTo(r * 1.05, -r * 0.95); ctx.lineTo(r * 1.55, -r * 0.6);
+    ctx.lineTo(r * 1.5, -r * 0.05); ctx.lineTo(r * 1.02, -r * 0.3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(0, -r * 0.72, r * 0.52, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#24381a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#f2ecdc"; // kły
+    for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(side * r * 0.3, -r * 0.42);
+      ctx.lineTo(side * r * 0.38, -r * 0.78); ctx.lineTo(side * r * 0.14, -r * 0.45);
+      ctx.closePath(); ctx.fill();
+    }
+    if (m.isBoss) { // czaszka na głowie szamana
+      ctx.fillStyle = "#e8e3d3";
+      ctx.beginPath(); ctx.arc(0, -r * 1.28, r * 0.34, 0, Math.PI * 2); ctx.fill();
+      eyes(r * 0.13, -r * 1.3, r * 0.08, "#7df9ff");
+    }
+    eyes(r * 0.2, -r * 0.8, r * 0.1, "#ffd75e");
+  }
+  ctx.restore();
+}
+function drawHouse(x, y, roofColor, w = 104) {
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath(); ctx.ellipse(x, y + 44, w * 0.62, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#c9b489"; ctx.fillRect(x - w / 2, y - 18, w, 58);
+  ctx.strokeStyle = "#6e5636"; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2, y - 18, w, 58);
+  ctx.strokeStyle = "#8a6d3b";
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y + 10); ctx.lineTo(x + w / 2, y + 10);
+  ctx.moveTo(x - w / 4, y - 18); ctx.lineTo(x - w / 4, y + 40);
+  ctx.moveTo(x + w / 4, y - 18); ctx.lineTo(x + w / 4, y + 40);
+  ctx.stroke();
+  ctx.fillStyle = roofColor;
+  ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y - 16); ctx.lineTo(x, y - 66);
+  ctx.lineTo(x + w / 2 + 12, y - 16); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.beginPath(); ctx.moveTo(x - w / 2 - 12, y - 16); ctx.lineTo(x, y - 66);
+  ctx.lineTo(x, y - 16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#4a3220"; ctx.fillRect(x - 11, y + 8, 22, 32);
+  ctx.fillStyle = "#d4af37"; ctx.beginPath(); ctx.arc(x + 6, y + 25, 2.5, 0, Math.PI * 2); ctx.fill();
+  for (const wx of [x - w / 2 + 12, x + w / 2 - 27]) {
+    ctx.fillStyle = "#ffd98a"; ctx.fillRect(wx, y - 6, 15, 15);
+    ctx.strokeStyle = "#4a3220"; ctx.lineWidth = 2; ctx.strokeRect(wx, y - 6, 15, 15);
+  }
+  ctx.fillStyle = "#8a8a8a"; ctx.fillRect(x + w / 4, y - 62, 12, 26);
+  const smokeT = (performance.now() / 900 + x) % 1; // dym z komina
+  ctx.fillStyle = `rgba(220,220,220,${0.35 * (1 - smokeT)})`;
+  ctx.beginPath(); ctx.arc(x + w / 4 + 6 + smokeT * 16, y - 70 - smokeT * 34, 6 + smokeT * 10, 0, Math.PI * 2); ctx.fill();
+}
+
+function draw() {
+  const myPlayer = players.find((p) => p.id === myId);
+  if (myPlayer) {
+    camera.x = clamp(myPlayer.x - canvas.width / 2, 0, Math.max(0, world.width - canvas.width));
+    camera.y = clamp(myPlayer.y - canvas.height / 2, 0, Math.max(0, world.height - canvas.height));
+  }
+  const clampFn = (v, a, b) => Math.max(a, Math.min(b, v));
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+  const inView = (x, y, m = 240) => x > camera.x - m && x < camera.x + canvas.width + m &&
+                                    y > camera.y - m && y < camera.y + canvas.height + m;
+  // Teren kolonii: ciemna trawa, ziemia, bagna przy Bractwie
+  const tile = 32;
+  for (let x = Math.floor(camera.x / tile) * tile; x < camera.x + canvas.width; x += tile) {
+    for (let y = Math.floor(camera.y / tile) * tile; y < camera.y + canvas.height; y += tile) {
+      const h = hash2(x / tile, y / tile);
+      const swamp = Math.hypot(x - 2980, y - 2080) < 620;
+      ctx.fillStyle = swamp ? (h < 0.5 ? "#2e4426" : "#354f2a")
+        : h < 0.33 ? "#3a5c2a" : h < 0.66 ? "#42682f" : "#334f24";
+      ctx.fillRect(x, y, tile, tile);
+      for (let i = 0; i < 4; i++) {
+        const px = x + hash2(x / tile * 7 + i, y / tile) * 28;
+        const py = y + hash2(x / tile, y / tile * 7 + i) * 28;
+        ctx.fillStyle = i === 0 && h > 0.9 ? "rgba(110,82,48,0.6)"
+          : i % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.14)";
+        ctx.fillRect(px, py, 4, 3);
+      }
+      if (swamp && h > 0.82) { // kałuża bagienna
+        ctx.fillStyle = "rgba(40,80,70,0.75)";
+        ctx.beginPath(); ctx.ellipse(x + 16, y + 18, 15, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // Drogi między obozami
+  ctx.strokeStyle = "#8a6d45"; ctx.lineWidth = 46; ctx.lineCap = "round";
+  const road = (x1, y1, x2, y2, cx, cy) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cx, cy, x2, y2); ctx.stroke();
+  };
+  road(1800, 1750, 1800, 1350, 1760, 1550);          // plac wymian -> Stary Obóz
+  road(1800, 1550, 620, 620, 1100, 950);             // -> Nowy Obóz
+  road(1800, 1650, 2980, 2080, 2450, 1900);          // -> Bractwo
+  road(1800, 1350, 3200, 420, 2650, 800);            // -> terytorium orków
+  ctx.strokeStyle = "rgba(70,50,28,0.5)"; ctx.lineWidth = 46; ctx.setLineDash([4, 44]);
+  road(1800, 1750, 1800, 1350, 1760, 1550);
+  road(1800, 1550, 620, 620, 1100, 950);
+  road(1800, 1650, 2980, 2080, 2450, 1900);
+  ctx.setLineDash([]);
+  // Jezioro przy Nowym Obozie
+  if (inView(420, 900, 340)) {
+    ctx.fillStyle = "#b8a67e";
+    ctx.beginPath(); ctx.ellipse(420, 900, 265, 168, 0.2, 0, Math.PI * 2); ctx.fill();
+    const grad = ctx.createRadialGradient(420, 900, 40, 420, 900, 245);
+    grad.addColorStop(0, "#1e6f9e"); grad.addColorStop(1, "#0d3d5c");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(420, 900, 245, 150, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const wy = 845 + i * 38 + Math.sin(performance.now() / 700 + i * 2) * 4;
+      ctx.beginPath(); ctx.moveTo(310 + i * 26, wy);
+      ctx.quadraticCurveTo(350 + i * 26, wy - 7, 390 + i * 26, wy); ctx.stroke();
+    }
+  }
+  // Góry i bariera na granicach kolonii
+  for (let i = 0; i < 10; i++) {
+    const mx = 200 + i * 370, mh = 140 + hash2(i, 99) * 90;
+    if (!inView(mx, 80, 340)) continue;
+    ctx.fillStyle = "#4d5a66";
+    ctx.beginPath(); ctx.moveTo(mx - 215, 185); ctx.lineTo(mx, 185 - mh); ctx.lineTo(mx + 215, 185);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath(); ctx.moveTo(mx, 185 - mh); ctx.lineTo(mx + 215, 185); ctx.lineTo(mx, 185);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#eef4f8";
+    ctx.beginPath(); ctx.moveTo(mx - 40, 185 - mh + 50); ctx.lineTo(mx, 185 - mh);
+    ctx.lineTo(mx + 40, 185 - mh + 50); ctx.lineTo(mx, 185 - mh + 34); ctx.closePath(); ctx.fill();
+  }
+  // Obozy: place, domy, palisady
+  for (const [campId, camp] of Object.entries(camps)) {
+    if (!inView(camp.x, camp.y, 520)) continue;
+    ctx.fillStyle = "rgba(120,95,60,0.5)";
+    ctx.beginPath(); ctx.ellipse(camp.x, camp.y, 300, 210, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(70,50,28,0.8)"; ctx.lineWidth = 5;
+    ctx.setLineDash([14, 10]);
+    ctx.beginPath(); ctx.ellipse(camp.x, camp.y, 300, 210, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    const roofs = { old: "#7a2e22", new: "#2e4a6b", brotherhood: "#2e5c3a" };
+    drawHouse(camp.x - 190, camp.y - 110, roofs[campId]);
+    drawHouse(camp.x + 195, camp.y - 100, roofs[campId]);
+    drawHouse(camp.x - 175, camp.y + 130, roofs[campId], 88);
+    drawHouse(camp.x + 185, camp.y + 140, roofs[campId], 88);
+    if (campId === "old") drawHouse(camp.x, camp.y - 190, "#5c1f16", 150); // zamek magnatów
+    // ognisko w centrum obozu
+    const flicker = 1 + Math.sin(performance.now() / 130 + camp.x) * 0.15;
+    const fireGlow = ctx.createRadialGradient(camp.x, camp.y + 60, 4, camp.x, camp.y + 60, 90 * flicker);
+    fireGlow.addColorStop(0, "rgba(255,170,60,0.5)");
+    fireGlow.addColorStop(1, "rgba(255,170,60,0)");
+    ctx.fillStyle = fireGlow;
+    ctx.beginPath(); ctx.arc(camp.x, camp.y + 60, 90 * flicker, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "30px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("🔥", camp.x, camp.y + 72);
+    nameplate(`${camp.icon} ${camp.name}`, camp.x, camp.y - 265, "#ffd98a");
+  }
+  // Plac wymian (start)
+  if (inView(1800, 1750, 320)) {
+    ctx.fillStyle = "rgba(130,105,70,0.55)";
+    ctx.beginPath(); ctx.ellipse(1800, 1750, 190, 130, 0, 0, Math.PI * 2); ctx.fill();
+    nameplate("⚖ Plac wymian", 1800, 1595, "#e8dcc0");
+  }
+  // Terytorium orków
+  if (inView(3200, 420, 340)) {
+    ctx.fillStyle = "rgba(60,40,30,0.45)";
+    ctx.beginPath(); ctx.ellipse(3200, 420, 260, 180, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "34px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("💀", 3060, 330); ctx.fillText("💀", 3340, 350);
+    nameplate("☠ Terytorium orków ☠", 3200, 215, "#ff8fa3");
+  }
+  // Przeszkody
+  for (const o of obstacles) {
+    if (!inView(o.x, o.y, 110)) continue;
+    if (o.kind === "rock") {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(o.x + 5, o.y + o.r * 0.7, o.r + 8, o.r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5d6d7e";
+      ctx.beginPath();
+      const facets = [[-1, 0.55], [-0.72, -0.5], [-0.15, -0.95], [0.55, -0.72], [1, 0.1], [0.62, 0.78], [-0.3, 0.85]];
+      facets.forEach(([fx, fy], i) => {
+        const px = o.x + fx * o.r, py = o.y + fy * o.r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#2e4053"; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.beginPath(); ctx.moveTo(o.x - o.r * 0.72, o.y - o.r * 0.5);
+      ctx.lineTo(o.x - o.r * 0.15, o.y - o.r * 0.95);
+      ctx.lineTo(o.x + o.r * 0.1, o.y - o.r * 0.1);
+      ctx.lineTo(o.x - o.r * 0.45, o.y + o.r * 0.25); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(o.x + 7, o.y + 15, o.r + 17, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#4a3220"; ctx.fillRect(o.x - 5, o.y - 2, 10, 18);
+      const layers = [[o.r + 23, 7, "#173d22"], [o.r + 16, -14, "#1e5230"],
+                      [o.r + 9, -33, "#256b3c"], [o.r + 1, -50, "#2f8449"]];
+      for (const [w, dy, color] of layers) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(o.x - w, o.y + dy); ctx.lineTo(o.x, o.y + dy - 27);
+        ctx.lineTo(o.x + w, o.y + dy); ctx.lineTo(o.x + w * 0.55, o.y + dy + 7);
+        ctx.lineTo(o.x, o.y + dy + 2); ctx.lineTo(o.x - w * 0.55, o.y + dy + 7);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(5,25,12,0.85)"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+  }
+  // Łupy
+  for (const item of lootItems) {
+    if (!inView(item.x, item.y, 80)) continue;
+    const bob = Math.sin(performance.now() / 280 + item.id) * 3;
+    ctx.font = "22px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(item.kind === "ore" ? "⛏" : item.kind === "meat" ? "🍖" : "🗡", item.x, item.y + bob);
+    ctx.font = "11px Georgia, serif"; ctx.fillStyle = "#ffe9b0";
+    ctx.fillText(item.name, item.x, item.y + 18 + bob);
+  }
+  // NPC
+  for (const npc of npcs) {
+    if (!inView(npc.x, npc.y, 120)) continue;
+    drawPrisoner(npc.x, npc.y, npc.color, 1, 0, 1.05, true);
+    const isGiver = quest && !quest.done && quest.giver === npc.name;
+    if (isGiver) {
+      ctx.fillStyle = quest.ready ? "#2ecc71" : "#ffd166";
+      ctx.font = "bold 28px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText(quest.ready ? "?" : "!", npc.x, npc.y - 46 + Math.sin(performance.now() / 300) * 3);
+    }
+    nameplate(`${npc.name}`, npc.x, npc.y - 54, "#aed6f1");
+    ctx.font = "italic 11px Georgia, serif"; ctx.fillStyle = "rgba(240,230,210,0.85)";
+    ctx.fillText(npc.role, npc.x, npc.y + 36);
+  }
+  // Potwory
+  for (const m of monsters) {
+    if (!m.alive || !inView(m.x, m.y, 140)) continue;
+    drawMonster(m);
+    if (m.isBoss) {
+      ctx.font = "26px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("👑", m.x, m.y - m.radius - 42);
+      nameplate(`${m.name} (poz. ${m.level}) ${m.hp}/${m.maxHp} HP`, m.x, m.y - m.radius - 22, "#ffd166");
+      hpBar(m.x, m.y + m.radius + 14, 120, m.hp, m.maxHp);
+    } else {
+      nameplate(`${m.name} (poz. ${m.level})`, m.x, m.y - m.radius - 18,
+                m.level >= 9 ? "#ff8fa3" : "#ffb3c1");
+      hpBar(m.x, m.y - m.radius - 12, 42, m.hp, m.maxHp);
+    }
+  }
+  // Gracze
+  for (const p of players) {
+    const prev = prevPos.get(p.id) || { x: p.x, y: p.y, walk: 0 };
+    const moved = Math.hypot(p.x - prev.x, p.y - prev.y);
+    if (moved > 0.5) prev.walk += moved * 0.09;
+    prev.x = p.x; prev.y = p.y;
+    prevPos.set(p.id, prev);
+    ctx.globalAlpha = p.alive ? 1 : 0.35;
+    if (p.id === myId && p.alive) {
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 18, 17, 6, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(212,175,55,0.95)"; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    const campColor = p.camp ? camps[p.camp]?.color : p.color;
+    drawPrisoner(p.x, p.y, campColor || p.color, p.dir || 1, moved > 0.5 ? prev.walk : 0);
+    nameplate(`${p.camp ? camps[p.camp].icon + " " : ""}${p.name} (${p.level})`,
+              p.x, p.y - 52, p.id === myId ? "#ffd166" : "#ffffff");
+    hpBar(p.x, p.y - 44, 46, p.hp, p.maxHp);
+    if (!p.alive) {
+      ctx.fillStyle = "#fff"; ctx.font = "13px Georgia, serif"; ctx.textAlign = "center";
+      ctx.fillText("💀 odrodzenie…", p.x, p.y + 38);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Wymachy mieczem
+  const now = performance.now();
+  swings = swings.filter((s) => now - s.bornAt < 220);
+  for (const s of swings) {
+    const t = (now - s.bornAt) / 220;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.scale(s.dir || 1, 1);
+    ctx.strokeStyle = `rgba(230,240,255,${0.85 * (1 - t)})`;
+    ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(14, -6, 42, -1.5 + t * 2.2, -0.7 + t * 2.2); ctx.stroke();
+    ctx.restore();
+  }
+  // Liczby obrażeń
+  hits = hits.filter((h) => now - h.bornAt < 800);
+  for (const h of hits) {
+    const t = (now - h.bornAt) / 800;
+    ctx.font = "bold 17px Georgia, serif"; ctx.textAlign = "center";
+    ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.85)";
+    const label = `-${h.amount}`;
+    ctx.strokeText(label, h.x, h.y - 34 - t * 42);
+    ctx.fillStyle = h.kind === "player" ? "#ff6b6b" : "#ffd166";
+    ctx.fillText(label, h.x, h.y - 34 - t * 42);
+  }
+  // Granica kolonii: magiczna bariera
+  ctx.strokeStyle = `rgba(120,200,255,${0.55 + Math.sin(now / 600) * 0.25})`;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(4, 4, world.width - 8, world.height - 8);
+  ctx.restore();
+
+  // Cykl dnia i nocy: przyciemnienie + światła pochodni i ognisk
+  const darkness = dayPhase < 0.42 ? 0
+    : dayPhase < 0.55 ? (dayPhase - 0.42) / 0.13 * 0.62
+    : dayPhase < 0.92 ? 0.62
+    : (1 - dayPhase) / 0.08 * 0.62;
+  if (darkness > 0.02) {
+    ctx.fillStyle = `rgba(8,10,38,${darkness})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const light = (x, y, r, alpha) => {
+      const sx = x - camera.x, sy = y - camera.y;
+      if (sx < -r || sx > canvas.width + r || sy < -r || sy > canvas.height + r) return;
+      const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, r);
+      g.addColorStop(0, `rgba(255,180,80,${alpha})`);
+      g.addColorStop(1, "rgba(255,180,80,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+    };
+    for (const camp of Object.values(camps)) light(camp.x, camp.y + 60, 240, 0.34);
+    for (const p of players) if (p.alive) light(p.x, p.y - 10, p.torch ? 210 : 95, p.torch ? 0.4 : 0.22);
+    for (const npc of npcs) light(npc.x, npc.y - 10, 110, 0.25);
+    ctx.restore();
+  }
+  // HUD
+  ctx.fillStyle = "rgba(10,6,3,0.55)";
+  ctx.fillRect(6, 6, 430, 96);
+  ctx.strokeStyle = "rgba(212,175,55,0.6)"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(6, 6, 430, 96);
+  ctx.fillStyle = "#f0e2c0"; ctx.font = "bold 15px Georgia, serif"; ctx.textAlign = "left";
+  ctx.fillText(`Więźniów w kolonii: ${online}`, 14, 28);
+  if (myPlayer && me) {
+    ctx.fillText(`Poziom ${myPlayer.level}   HP ${myPlayer.hp}/${myPlayer.maxHp}   XP ${me.xp}/${me.xpNeed}`, 14, 50);
+    ctx.fillText(`⛏ Ruda: ${me.ore}   🍖 Mięso: ${me.meat}   🧪 Mikstury: ${me.potions}`, 14, 72);
+    ctx.fillText(`🗡 Broń +${me.weapon}   🛡 Zbroja +${me.armor}   ${me.camp ? camps[me.camp].icon + " " + camps[me.camp].name : "Bez obozu"}`, 14, 94);
+  }
+  const hour = Math.floor(((dayPhase + 0.25) % 1) * 24);
+  ctx.textAlign = "right";
+  ctx.fillText(`${darkness > 0.3 ? "🌙 Noc" : "☀ Dzień"} ${String(hour).padStart(2, "0")}:00`, canvas.width - 14, 28);
+  // Minimapa
+  const mapW = 200, mapH = 150, mapX = canvas.width - mapW - 10, mapY = 40;
+  ctx.fillStyle = "rgba(10,14,8,0.72)";
+  ctx.fillRect(mapX, mapY, mapW, mapH);
+  ctx.strokeStyle = "rgba(212,175,55,0.7)"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(mapX, mapY, mapW, mapH);
+  const dot = (x, y, color, r = 3) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(mapX + (x / world.width) * mapW, mapY + (y / world.height) * mapH, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const camp of Object.values(camps)) dot(camp.x, camp.y, camp.color, 5);
+  dot(1800, 1750, "#e8dcc0", 3.5);
+  for (const m of monsters) if (m.alive) dot(m.x, m.y, m.isBoss ? "#c77dff" : "#e94560", m.isBoss ? 5 : 2);
+  for (const npc of npcs) dot(npc.x, npc.y, "#5dade2", 3);
+  for (const p of players) dot(p.x, p.y, p.id === myId ? "#ffffff" : p.color, p.id === myId ? 4 : 3);
+  ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1;
+  ctx.strokeRect(mapX + (camera.x / world.width) * mapW, mapY + (camera.y / world.height) * mapH,
+                 (canvas.width / world.width) * mapW, (canvas.height / world.height) * mapH);
+
+  requestAnimationFrame(draw);
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+draw();
+</script>
+</body>
+</html>
